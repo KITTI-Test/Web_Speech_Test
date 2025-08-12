@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            margin: 0;
+            padding: 20px;
+            touch-action: manipulation;
+        }
+        .game-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .instructions {
+            background-color: #eaf7fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 5px solid #3498db;
+        }
+        .question-container {
+            margin-bottom: 30px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 20px;
+            display: none;
+        }
+        .question-container.active {
+            display: block;
+        }
+        .sentence {
+            font-size: 1.2em;
+            margin: 15px 0;
+            line-height: 1.6;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        .blank {
+            display: inline-block;
+            min-width: 80px;
+            height: 30px;
+            border-bottom: 2px dashed #3498db;
+            margin: 0 5px;
+            vertical-align: middle;
+            position: relative;
+        }
+        .blank.active {
+            background-color: #eaf7fd;
+        }
+        .blank.filled {
+            border-bottom: 2px solid #3498db;
+        }
+        .word-bank {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #f0f8ff;
+            border-radius: 5px;
+        }
+        .word {
+            padding: 8px 15px;
+            background-color: #3498db;
+            color: white;
+            border-radius: 5px;
+            user-select: none;
+            cursor: default;
+        }
+        .word.used {
+            background-color: #95a5a6;
+        }
+        .feedback {
+            text-align: center;
+            margin: 20px 0;
+            min-height: 30px;
+            font-weight: bold;
+        }
+        .correct {
+            color: #27ae60;
+        }
+        .incorrect {
+            color: #e74c3c;
+        }
+        .controls {
+            text-align: center;
+            margin-top: 20px;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            margin: 0 10px;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            background-color: #27ae60;
+        }
+        button:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+        .score {
+            text-align: center;
+            font-size: 1.2em;
+            margin: 20px 0;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+            color: #7f8c8d;
+        }
+        .next-btn {
+            background-color: #3498db;
+        }
+        .next-btn:hover {
+            background-color: #2980b9;
+        }
+        
+        @media (max-width: 600px) {
+            .word {
+                padding: 12px 20px;
+                font-size: 1.1em;
+            }
+            .blank {
+                min-width: 100px;
+                height: 40px;
+            }
+            button {
+                padding: 12px 24px;
+                margin: 5px;
+                width: 80%;
+            }
+        }
+        
+        .question-number {
+            font-weight: bold;
+            color: #3498db;
+            margin-bottom: 5px;
+        }
+        
+        .voice-controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        #voice-feedback {
+            margin-top: 10px;
+            font-style: italic;
+            color: #7f8c8d;
+        }
+        #transcript {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f0f0f0;
+            border-radius: 5px;
+            min-height: 20px;
+        }
+        
+        /* Modified styles for active buttons */
+        .active-btn {
+            transform: scale(1.2);
+            z-index: 10;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+        }
+        
+        /* New styles for answer history */
+        .answer-history {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+            border-top: 3px solid #3498db;
+        }
+        .answer-history h3 {
+            margin-top: 0;
+            color: #3498db;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 10px;
+        }
+        #history-text {
+            width: 100%;
+            min-height: 100px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: Arial, sans-serif;
+            resize: vertical;
+            margin-top: 10px;
+            background-color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="voice-controls">
+            <button id="start-btn">Start Listening</button>
+            <button id="stop-btn" disabled>Stop Listening</button>
+            <div id="voice-feedback">Press "Start Listening" and read the sentence aloud</div>
+            <div id="transcript"></div>
+        </div>
+        
+        <div class="score">Score: <span id="score">0</span>/<span id="total">0</span></div>
+        
+        <div id="questions-container">
+            <div class="loading">Loading game data...</div>
+        </div>
+        
+        <div class="feedback" id="feedback"></div>
+        
+        <div class="controls">
+            <button id="check-btn" disabled>Check Answers</button>
+            <button id="reset-btn" disabled>Reset Game</button>
+        </div>
+        
+        <div class="answer-history">
+            <h3>Your Answered Sentences</h3>
+            <textarea id="history-text" readonly placeholder="Your completed sentences will appear here..."></textarea>
+        </div>
+        
+        <div class="instructions">
+            <p>Read the sentence</p>
+        </div>
+    </div>
+
+    <script>
+        let gameData = [];
+        let score = 0;
+        let totalBlanks = 0;
+        let currentBlanks = [];
+        let currentQuestionIndex = 0;
+        let recognition;
+        let isListening = false;
+        let speechSynthesis = window.speechSynthesis;
+
+        const GAME_DATA_URL = 'https://raw.githubusercontent.com/KITTI-Test/Json_Reading_Ex_EP8/refs/heads/main/Data.json';
+
+        async function fetchGameData() {
+            try {
+                const response = await fetch(GAME_DATA_URL);
+                if (!response.ok) {
+                    throw new Error('Failed to fetch game data');
+                }
+                gameData = await response.json();
+                initGame();
+            } catch (error) {
+                console.error('Error loading game data:', error);
+                document.getElementById('questions-container').innerHTML = 
+                    '<div class="feedback incorrect">Error loading game data. Please try again later.</div>';
+            }
+        }
+
+        function initGame() {
+            const questionsContainer = document.getElementById('questions-container');
+            const scoreElement = document.getElementById('score');
+            const totalElement = document.getElementById('total');
+            const feedbackElement = document.getElementById('feedback');
+            const checkBtn = document.getElementById('check-btn');
+            const resetBtn = document.getElementById('reset-btn');
+            const historyText = document.getElementById('history-text');
+            
+            // Clear history when resetting game
+            historyText.value = '';
+            
+            checkBtn.disabled = false;
+            resetBtn.disabled = false;
+            
+            questionsContainer.innerHTML = '';
+            feedbackElement.innerHTML = '';
+            
+            score = 0;
+            currentQuestionIndex = 0;
+            totalBlanks = 0;
+            currentBlanks = [];
+            
+            gameData.forEach(item => {
+                totalBlanks += item.blanks.length;
+            });
+            
+            scoreElement.textContent = '0';
+            totalElement.textContent = totalBlanks;
+            
+            gameData.forEach((item, sentenceIndex) => {
+                const questionContainer = document.createElement('div');
+                questionContainer.classList.add('question-container');
+                questionContainer.dataset.questionIndex = sentenceIndex;
+                
+                const questionNumber = document.createElement('div');
+                questionNumber.classList.add('question-number');
+                questionNumber.textContent = `Question ${sentenceIndex + 1} of ${gameData.length}:`;
+                questionContainer.appendChild(questionNumber);
+                
+                const sentenceDiv = document.createElement('div');
+                sentenceDiv.classList.add('sentence');
+                
+                const parts = item.sentence.split('_____');
+                
+                parts.forEach((part, partIndex) => {
+                    sentenceDiv.appendChild(document.createTextNode(part));
+                    
+                    if (partIndex < parts.length - 1) {
+                        const blank = document.createElement('span');
+                        blank.classList.add('blank');
+                        blank.dataset.sentenceIndex = sentenceIndex;
+                        blank.dataset.blankIndex = partIndex;
+                        
+                        sentenceDiv.appendChild(blank);
+                        
+                        currentBlanks.push({
+                            sentenceIndex,
+                            blankIndex: partIndex,
+                            element: blank,
+                            correctAnswer: item.blanks[partIndex],
+                            filled: false
+                        });
+                    }
+                });
+                
+                questionContainer.appendChild(sentenceDiv);
+                
+                const wordBank = document.createElement('div');
+                wordBank.classList.add('word-bank');
+                wordBank.dataset.sentenceIndex = sentenceIndex;
+                
+                item.options.forEach(word => {
+                    const wordElement = document.createElement('div');
+                    wordElement.classList.add('word');
+                    wordElement.textContent = word;
+                    wordElement.dataset.word = word;
+                    wordElement.dataset.sentenceIndex = sentenceIndex;
+                    
+                    wordBank.appendChild(wordElement);
+                });
+                
+                questionContainer.appendChild(wordBank);
+                questionsContainer.appendChild(questionContainer);
+            });
+            
+            showQuestion(currentQuestionIndex);
+            initSpeechRecognition();
+        }
+        
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                document.getElementById('voice-feedback').textContent = 
+                    'Speech recognition is not supported in your browser. Try Chrome or Edge.';
+                document.getElementById('start-btn').disabled = true;
+                return;
+            }
+            
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+            
+            recognition.onstart = function() {
+                isListening = true;
+                document.getElementById('voice-feedback').textContent = 'Listening... Speak now.';
+                document.getElementById('start-btn').disabled = true;
+                document.getElementById('stop-btn').disabled = false;
+                
+                // Make stop button larger when listening starts
+                document.getElementById('stop-btn').classList.add('active-btn');
+                document.getElementById('start-btn').classList.remove('active-btn');
+                document.getElementById('check-btn').classList.remove('active-btn');
+            };
+            
+            recognition.onend = function() {
+                isListening = false;
+                document.getElementById('voice-feedback').textContent = 
+                    'Press "Start Listening" to try again.';
+                document.getElementById('start-btn').disabled = false;
+                document.getElementById('stop-btn').disabled = true;
+                
+                // After stopping, make check button larger
+                document.getElementById('check-btn').classList.add('active-btn');
+                document.getElementById('start-btn').classList.remove('active-btn');
+                document.getElementById('stop-btn').classList.remove('active-btn');
+            };
+   recognition.onresult = function(event) {       
+    const transcriptElement = document.getElementById('transcript');
+    let interimTranscript = '';
+    let finalTranscript = '';
+    
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+            finalTranscript += transcript;
+        } else {
+            interimTranscript += transcript;
+        }
+    }
+    
+    transcriptElement.innerHTML = `<strong>Interim:</strong> ${interimTranscript}<br><strong>Final:</strong> ${finalTranscript}`;
+    
+    // เพิ่มส่วนนี้เพื่อบันทึกประโยคที่ผู้เล่นพูดจริงๆ
+    if (finalTranscript) {
+        const historyText = document.getElementById('history-text');
+        if (historyText.value) {
+            historyText.value += '\n' + finalTranscript;
+        } else {
+            historyText.value = finalTranscript;
+        }
+    }
+    
+    processTranscript(finalTranscript || interimTranscript);
+};
+            
+            recognition.onerror = function(event) {
+                console.error('Speech recognition error', event.error);
+                document.getElementById('voice-feedback').textContent = 
+                    'Error: ' + event.error;
+            };
+        }
+        
+        function processTranscript(transcript) {
+            const currentQuestion = gameData[currentQuestionIndex];
+            const blanksForCurrentQuestion = currentBlanks.filter(
+                blank => blank.sentenceIndex === currentQuestionIndex && !blank.filled
+            );
+            
+            blanksForCurrentQuestion.forEach(blank => {
+                if (transcript.toLowerCase().includes(blank.correctAnswer.toLowerCase())) {
+                    blank.element.textContent = blank.correctAnswer;
+                    blank.element.classList.add('filled');
+                    blank.filled = true;
+                    blank.userAnswer = blank.correctAnswer;
+                    
+                    const wordBank = document.querySelector(`.word-bank[data-sentence-index="${currentQuestionIndex}"]`);
+                    const wordElements = wordBank.querySelectorAll(`.word[data-word="${blank.correctAnswer}"]`);
+                    wordElements.forEach(el => el.classList.add('used'));
+                    
+                    document.getElementById('voice-feedback').textContent = 'OK! Correct answer detected.';
+                    document.getElementById('voice-feedback').style.color = '#27ae60';
+                    
+                    playSuccessSound();
+                }
+            });
+        }
+        
+        function playSuccessSound() {
+            const audio = new Audio('https://assets.mixkit.co/sfx/preview/mixkit-correct-answer-tone-2870.mp3');
+            audio.volume = 0.3;
+            audio.play().catch(e => console.log('Audio play failed:', e));
+        }
+        
+        function getCompletedSentence() {
+            const currentQuestion = gameData[currentQuestionIndex];
+            const parts = currentQuestion.sentence.split('_____');
+            let completeSentence = '';
+            
+            // Reconstruct the complete sentence with filled answers
+            parts.forEach((part, index) => {
+                completeSentence += part;
+                if (index < parts.length - 1) {
+                    const blank = currentBlanks.find(b => 
+                        b.sentenceIndex === currentQuestionIndex && 
+                        b.blankIndex === index
+                    );
+                    if (blank && blank.userAnswer) {
+                        completeSentence += blank.userAnswer;
+                    } else {
+                        completeSentence += currentQuestion.blanks[index];
+                    }
+                }
+            });
+            
+            return completeSentence;
+        }
+        
+        function speakCompleteSentence() {
+            const completeSentence = getCompletedSentence();
+            const utterance = new SpeechSynthesisUtterance(completeSentence);
+            utterance.rate = 0.9;
+            speechSynthesis.speak(utterance);
+        }
+        
+        function showQuestion(index) {
+            const questions = document.querySelectorAll('.question-container');
+            questions.forEach((q, i) => {
+                if (i === index) {
+                    q.classList.add('active');
+                } else {
+                    q.classList.remove('active');
+                }
+            });
+            
+            document.getElementById('voice-feedback').textContent = 
+                'Press "Start Listening" and read the sentence aloud';
+            document.getElementById('voice-feedback').style.color = '#7f8c8d';
+            document.getElementById('transcript').textContent = '';
+            
+            if (isListening) {
+                recognition.stop();
+            }
+            
+            // When showing a new question, make start button larger
+            document.getElementById('start-btn').classList.add('active-btn');
+            document.getElementById('stop-btn').classList.remove('active-btn');
+            document.getElementById('check-btn').classList.remove('active-btn');
+        }
+        
+        function checkAnswers() {
+            const feedbackElement = document.getElementById('feedback');
+            const historyText = document.getElementById('history-text');
+            let correctCount = 0;
+            let totalInQuestion = 0;
+            
+            currentBlanks.forEach(blank => {
+                if (blank.sentenceIndex === currentQuestionIndex) {
+                    totalInQuestion++;
+                    if (blank.userAnswer === blank.correctAnswer) {
+                        correctCount++;
+                        blank.element.style.borderBottomColor = '#2ecc71';
+                    } else {
+                        blank.element.style.borderBottomColor = '#e74c3c';
+                        const correctSpan = document.createElement('span');
+                        correctSpan.textContent = ` (Correct: ${blank.correctAnswer})`;
+                        correctSpan.style.color = '#2ecc71';
+                        correctSpan.style.fontSize = '0.8em';
+                        blank.element.appendChild(correctSpan);
+                    }
+                }
+            });
+            
+            score += correctCount;
+            document.getElementById('score').textContent = score;
+            
+            if (correctCount === totalInQuestion) {
+                feedbackElement.textContent = 'Correct! All answers in this question are right!';
+                feedbackElement.className = 'feedback correct';
+            } else {
+                feedbackElement.textContent = `You got ${correctCount} out of ${totalInQuestion} correct in this question.`;
+                feedbackElement.className = correctCount > totalInQuestion/2 ? 'feedback correct' : 'feedback incorrect';
+            }
+            
+            document.getElementById('check-btn').disabled = true;
+            
+            if (isListening) {
+                recognition.stop();
+            }
+            
+           
+            
+            // Speak the complete sentence after checking answers
+            speakCompleteSentence();
+            
+            // After checking answers, make start button larger
+            document.getElementById('start-btn').classList.add('active-btn');
+            document.getElementById('stop-btn').classList.remove('active-btn');
+            document.getElementById('check-btn').classList.remove('active-btn');
+            
+            // Wait 3 seconds before moving to next question
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < gameData.length) {
+                    showQuestion(currentQuestionIndex);
+                    document.getElementById('feedback').innerHTML = '';
+                    document.getElementById('check-btn').disabled = false;
+                } else {
+                    const feedbackElement = document.getElementById('feedback');
+                    feedbackElement.textContent = `Game completed! Final score: ${score} out of ${totalBlanks}`;
+                    feedbackElement.className = score > totalBlanks/2 ? 'feedback correct' : 'feedback incorrect';
+                    document.getElementById('check-btn').disabled = true;
+                }
+            }, 3000); // 3 seconds delay
+        }
+        
+        document.getElementById('reset-btn').addEventListener('click', initGame);
+        document.getElementById('check-btn').addEventListener('click', checkAnswers);
+        
+        document.getElementById('start-btn').addEventListener('click', function() {
+            try {
+                // Make stop button larger when start is clicked
+                document.getElementById('stop-btn').classList.add('active-btn');
+                this.classList.remove('active-btn');
+                document.getElementById('check-btn').classList.remove('active-btn');
+                
+                recognition.start();
+            } catch (e) {
+                console.error('Recognition start error:', e);
+                document.getElementById('voice-feedback').textContent = 
+                    'Error starting speech recognition. Try again.';
+            }
+        });
+        
+        document.getElementById('stop-btn').addEventListener('click', function() {
+            // Make check button larger when stop is clicked
+            document.getElementById('check-btn').classList.add('active-btn');
+            this.classList.remove('active-btn');
+            document.getElementById('start-btn').classList.remove('active-btn');
+            
+            recognition.stop();
+        });
+        
+        document.getElementById('check-btn').addEventListener('click', function() {
+            // Make start button larger when check is clicked (handled in checkAnswers function)
+        });
+        
+        // Initialize with start button larger
+        window.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('start-btn').classList.add('active-btn');
+            fetchGameData();
+        });
+    </script>
+</body>
+</html>
